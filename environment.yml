@@ -1,0 +1,9 @@
+name: calliope
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - calliope=0.7.0
+  - pyomo=6.10      # 6.11 breaks Calliope 0.7.0's HiGHS interface; we solve with CBC
+  - coin-or-cbc
+  - matplotlib-base
+  - requests

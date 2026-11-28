@@ -1,0 +1,8 @@
+# raw/derived data: re-create with fetch_weather.py, fetch_ninja.py, transmission.py
+data/
+korea_2node/timeseries.csv
+# local only
+_archive/
+LEARNING.md
+__pycache__/
+*.pyc

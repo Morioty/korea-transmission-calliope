@@ -1,0 +1,91 @@
+# Two-node Korea model: Honam (renewable-rich) -> Capital region (demand centre).
+# Units: power GW, energy GWh, money M EUR  (so cost_flow_cap = EUR/kW, cost_flow_out = EUR/kWh).
+config:
+  init:
+    name: Korea Honam-Capital transmission model
+    calliope_version: 0.7.0
+    broadcast_input_data: true
+    mode: base
+  build:
+    ensure_feasibility: true   # allows "unmet demand" at a huge cost instead of an infeasible model
+  solve:
+    solver: cbc
+    zero_threshold: 1e-10
+
+data_definitions:
+  objective_cost_weights: {data: 1, index: monetary, dims: costs}
+  bigM: 10                     # 10 M EUR per GWh of unmet demand (= 10,000 EUR/MWh)
+  cost_interest_rate: {data: 0.07, index: monetary, dims: costs}
+
+data_tables:
+  time_varying_parameters:
+    table: timeseries.csv      # written by transmission.py
+    rows: timesteps
+    columns: [nodes, techs, inputs]
+  cost_parameters:
+    table: costs.csv
+    rows: techs
+    columns: [inputs, comment]
+    drop: comment
+    add_dims:
+      costs: monetary
+
+techs:
+  pv:
+    name: Solar PV
+    base_tech: supply
+    carrier_out: power
+    source_unit: per_cap       # hourly capacity factor x installed GW = available GWh
+    lifetime: 30
+  wind_offshore:
+    name: Offshore wind (south-west sea)
+    base_tech: supply
+    carrier_out: power
+    source_unit: per_cap
+    lifetime: 25
+  gas:
+    name: Gas turbine (expensive backup, fuel + carbon price)
+    base_tech: supply
+    carrier_out: power
+    lifetime: 30
+  battery:
+    name: Li-ion battery (4 h)
+    base_tech: storage
+    carrier_in: power
+    carrier_out: power
+    flow_cap_per_storage_cap_max: 0.25
+    flow_in_eff: 0.95
+    flow_out_eff: 0.95
+    lifetime: 15
+  demand_power:
+    name: Power demand
+    base_tech: demand
+    carrier_in: power
+  honam_capital_line:
+    name: Honam-Capital transmission line (~250 km)
+    base_tech: transmission
+    link_from: honam
+    link_to: capital
+    carrier_in: power
+    carrier_out: power
+    flow_out_eff: 0.97         # 3% loss over the line
+    lifetime: 40
+
+nodes:
+  honam:
+    latitude: 35.0
+    longitude: 126.7
+    techs:
+      pv: {flow_cap_max: 200}
+      wind_offshore: {flow_cap_max: 100}
+      gas:                     # backup in both regions, so a 0 GW line does not strand Honam
+      battery:
+      demand_power:
+  capital:
+    latitude: 37.4
+    longitude: 127.0
+    techs:
+      pv: {flow_cap_max: 30}   # little free land around Seoul
+      gas:
+      battery:
+      demand_power:

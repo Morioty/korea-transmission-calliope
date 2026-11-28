@@ -1,0 +1,7 @@
+inputs,cost_flow_cap,cost_storage_cap,cost_flow_out
+comment,EUR per kW,EUR per kWh storage,EUR per kWh output
+pv,400,,
+wind_offshore,1800,,
+gas,600,,0.15
+battery,100,150,
+honam_capital_line,800,,
