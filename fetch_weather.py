@@ -26,8 +26,8 @@ for name, (lat, lon) in REGIONS.items():
             "start_date": "1980-01-01", "end_date": "2024-12-31",
             "hourly": "shortwave_radiation,wind_speed_100m,temperature_2m",
             "wind_speed_unit": "ms", "timezone": "Asia/Seoul", "format": "csv",
-            # pin ERA5: the default "best_match" silently switches to ECMWF IFS (9 km) from 2017,
-            # which raised mountain wind speeds ~50% in one year
+            # pin ERA5: the default "best_match" combines ERA5 with ECMWF IFS (IFS from 2017 here),
+            # giving a ~48% step in mountain wind speed; Open-Meteo advises ERA5-only for long records
             "models": "era5",
         })
         if r.status_code == 200:

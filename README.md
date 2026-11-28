@@ -59,11 +59,14 @@ Greenfield, single-year, perfect-foresight cost minimisation; 7% interest; gas a
 - **Demand**: synthetic, from Seoul temperature (heating/cooling degree model, daily and weekend
   profile), national mean 100 GW, split 40% capital / 10% Honam.
 
-**Data pitfall found along the way.** Open-Meteo's default `best_match` silently switches from ERA5
-to ECMWF IFS (9 km) in 2017, which made mountain wind speeds in Gangwon jump ~48% in a single year.
-Requesting `models=era5` and `models=ecmwf_ifs` separately confirmed the switch; the weather data
-here is pinned to ERA5. ERA5 also strongly underestimates mountain wind (Gangwon scale 3.78), which
-is why onshore wind is left out of this two-node model.
+**Data pitfall found along the way.** Open-Meteo's default `best_match` combines ERA5 with ECMWF IFS
+(9 km) — documented, but easy to miss. At the Korean sites used here it returns ERA5 up to
+2016-12-31 and IFS from 2017-01-01 (identical hour by hour), creating a ~48% step change in Gangwon
+100 m wind speed (4.06 vs 6.03 m/s over the same 2017–2024 years). Following Open-Meteo's own advice
+for multi-decade work, the data here is pinned to `models=era5`. The step is a consistency problem,
+not an IFS error: for 2019, IFS (CF 0.207) is closer to Renewables.ninja (0.266) than ERA5 (0.070),
+because ERA5 strongly underestimates mountain wind — which is why onshore wind is left out of this
+two-node model.
 
 ## Limitations
 - Demand shape and regional shares are assumptions, not KPX/EPSIS data; the needed line size scales
