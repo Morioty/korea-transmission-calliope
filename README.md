@@ -26,11 +26,39 @@ Full output: [`results/transmission_2019.csv`](results/transmission_2019.csv).
 
 **What the model says (within its assumptions)**
 - The cost-optimal line (~40 GW) roughly equals the capital region's mean demand (40 GW).
-- Capping the line at 10 GW instead raises system cost by ~35% and the gas share from 14% to 54%.
+- Capping the line at 10 GW instead raises system cost by ~35% and the gas share from 14% to 54%
+  in the base case; across the sensitivity cases below the penalty ranges from 13% to 55%.
 - A tighter line does not mainly show up as more curtailment (~20% throughout); the model instead
   builds fewer renewables in Honam and burns more gas in the capital region.
 - Storage is built on the *sending* side: Honam batteries store midday solar so the line can run
-  through the night. Transmission and storage act as complements here.
+  through the night (~70% annual line utilisation). Transmission and storage act as complements here.
+
+![hourly profile](figures/hourly_profile.png)
+
+## How robust is the headline result?
+[`robustness.py`](robustness.py) re-solves the cost-optimal and the 10 GW-capped case under
+one-at-a-time changes to the key assumptions and for four bracketing ERA5 weather years
+(weakest/strongest offshore wind, dullest/sunniest PV in 1980–2024): 26 Calliope runs.
+
+![robustness](figures/robustness.png)
+
+| Case | Optimal line (GW) | Cost penalty of 10 GW cap |
+|---|---|---|
+| Base (2019) | 40.2 | +35% |
+| Gas EUR 100 / 200 per MWh | 37.0 / 42.0 | +13% / +55% |
+| Honam PV limit 100 / 400 GW | 40.7 / 40.3 | +18% / +39% |
+| Capital PV limit 15 / 60 GW | 43.1 / 36.4 | +39% / +25% |
+| Capital demand share 30% / 50% | 29.3 / 51.6 | +27% / +37% |
+| Weather years 2014, 2005, 2003, 1994 | 39.4–42.4 | +33% to +42% |
+
+Full output: [`results/robustness.csv`](results/robustness.csv).
+
+- **Direction is robust**: in all 13 cases the cap raises cost and pushes the gas share to 42–61%.
+- **Magnitude is driven by the gas price** (+13% to +55%): the line's value is the gas it avoids.
+- **Weather years matter much less** here than the assumptions (+33% to +42%).
+- **Line size tracks capital demand almost one-to-one** (29 / 40 / 52 GW for 30 / 40 / 50% share),
+  while relaxing the Honam PV limit to 400 GW leaves it at 40 GW — so the demand assumption, not the
+  PV limit, sets the line size.
 
 ## Model
 `korea_2node/model.yaml`, `korea_2node/costs.csv`
@@ -69,18 +97,19 @@ because ERA5 strongly underestimates mountain wind — which is why onshore wind
 two-node model.
 
 ## Limitations
-- Demand shape and regional shares are assumptions, not KPX/EPSIS data; the needed line size scales
-  directly with them.
-- One weather year (2019); results will differ in other years.
+- Demand shape and regional shares are assumptions, not KPX/EPSIS data; the optimal line size scales
+  almost one-to-one with them (see robustness table).
+- The capital region's only alternative to the line is gas, which likely overstates the line's value.
+- The 2019 calibration factors are applied to all other weather years; capital-region PV borrows the
+  Jeolla factor.
 - Two nodes, one site per node; no nuclear, no other regions, no existing plants or lines (greenfield).
 - Transmission is a simple transport model (no AC power flow, no N-1 security).
-- Cost assumptions are rough 2050 values without a sensitivity analysis; the gas price drives much of
-  the result.
+- Cost assumptions are rough 2050 values without cited sources; only the gas price was varied.
 - Calibration is a single-year mean scaling only.
 - No emissions constraint; no validation against observed curtailment.
 
-Natural next steps: more weather years, KPX regional demand, a third node (east-coast nuclear),
-cost sensitivities, and Calliope's SPORES mode to explore near-optimal alternatives.
+Natural next steps: KPX regional demand, sourced cost data, multi-year Renewables.ninja calibration,
+a third node (east-coast nuclear), and Calliope's SPORES mode to explore near-optimal alternatives.
 
 ## Reproduce
 ```bash
@@ -89,6 +118,7 @@ python fetch_weather.py                      # ERA5 for 7 regions, 1980-2024 (~8
 NINJA_TOKEN=<token> NINJA_YEARS=2019 python fetch_ninja.py   # Renewables.ninja, free account
 python prepare.py                            # prints the calibration table above
 python transmission.py                       # 5 Calliope runs (~15 min with CBC) + figure
+python robustness.py                         # 26 runs (~75 min): sensitivity, weather years, hourly profile
 ```
 Note: Calliope 0.7.0's HiGHS interface fails with Pyomo ≥ 6.10
 (`'parameter_dict' object has no attribute 'mutable'`), so the CBC solver is used.

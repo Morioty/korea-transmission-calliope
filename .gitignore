@@ -4,5 +4,6 @@ korea_2node/timeseries.csv
 # local only
 _archive/
 LEARNING.md
+textbook/
 __pycache__/
 *.pyc

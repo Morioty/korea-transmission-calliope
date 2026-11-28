@@ -13,14 +13,15 @@ LINE_LIMITS = [0, 5, 10, 20, None]       # GW; None = model chooses the size
 SHARE = {"capital": 0.40, "honam": 0.10}  # shortcut: rough shares of national demand; use KPX regional data later
 
 # ---- Step 1: inputs ----------------------------------------------------------------------
-def build_timeseries():
+def build_timeseries(year=YEAR, share=SHARE):
     pv_h, pv_c = pv_cf(era5("jeolla")), pv_cf(era5("capital"))
     w = wind_cf(era5("sw_offshore"))
-    hours = pv_h.index[pv_h.index.year == YEAR]
+    hours = pv_h.index[pv_h.index.year == year]
     # make ERA5 match Renewables.ninja on average (the "scale"); keep ERA5's hour-to-hour shape
     nj = ninja("pv_jeolla")
     scale = nj.mean() / pv_h[nj.index].mean()
-    if list((ROOT / "data" / "ninja").glob(f"wind_offshore_{YEAR}.csv")):
+    # shortcut: scales come from 2019 only and are applied to every year; fetch more ninja years to refine
+    if list((ROOT / "data" / "ninja").glob("wind_offshore_*.csv")):
         njw = ninja("wind_offshore")
         w_scale = njw.mean() / w[njw.index].mean()
     else:
@@ -30,8 +31,8 @@ def build_timeseries():
         ("honam", "pv", "source_use_max"): (pv_h[hours] * scale).clip(0, 1),
         ("capital", "pv", "source_use_max"): (pv_c[hours] * scale).clip(0, 1),
         ("honam", "wind_offshore", "source_use_max"): (w[hours] * w_scale).clip(0, 1),
-        ("honam", "demand_power", "sink_use_equals"): nat * SHARE["honam"],
-        ("capital", "demand_power", "sink_use_equals"): nat * SHARE["capital"],
+        ("honam", "demand_power", "sink_use_equals"): nat * share["honam"],
+        ("capital", "demand_power", "sink_use_equals"): nat * share["capital"],
     })
     ts.index.name = "timesteps"
     ts.columns.names = ["nodes", "techs", "inputs"]
@@ -40,10 +41,12 @@ def build_timeseries():
           f"capital PV {ts.iloc[:, 1].mean():.3f}, offshore wind {ts.iloc[:, 2].mean():.3f}")
 
 # ---- Step 2: one Calliope run per line limit ---------------------------------------------
-def run(limit):
+def run(limit, overrides=None, keep_model=False):
     import calliope
     calliope.set_log_verbosity("WARNING", include_solver_output=False)
-    ov = {} if limit is None else {"techs.honam_capital_line.flow_cap_max": limit}
+    ov = dict(overrides or {})
+    if limit is not None:
+        ov["techs.honam_capital_line.flow_cap_max"] = limit
     m = calliope.read_yaml(M / "model.yaml", override_dict=ov)
     m.build(); m.solve()
     r, i = m.results, m.inputs
@@ -54,7 +57,7 @@ def run(limit):
     re = [(n, t) for n, t in avail.dropna().index if t in ("pv", "wind_offshore")]
     curtailed = sum(avail[k] - out.get(k, 0) for k in re)  # renewable energy thrown away
     total_demand = float(i.sink_use_equals.sum())
-    return {
+    row = {
         "line_limit_GW": "optimal" if limit is None else limit,
         "line_built_GW": cap.xs("honam_capital_line", level="techs").max(),
         "cost_EUR_per_MWh": float(r.cost.sum()) * 1e6 / (total_demand * 1e3),
@@ -67,6 +70,7 @@ def run(limit):
         "curtailed_pct": 100 * curtailed / sum(avail[k] for k in re),
         "unmet_GWh": float(r.unmet_demand.sum()) if "unmet_demand" in r else 0.0,
     }
+    return (row, m) if keep_model else row
 
 # ---- Step 3: figure ----------------------------------------------------------------------
 def plot(df):
